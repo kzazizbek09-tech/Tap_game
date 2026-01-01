@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Tap Game with Spin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body{
+      margin:0;
+      padding:0;
+      background-color:#2ecc71;
+      font-family:Arial,sans-serif;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      min-height:100vh;
+    }
+
+    .scoreboard{
+      position:absolute;
+      top:10px;
+      text-align:center;
+      color:white;
+    }
+
+    .scoreboard h1, .scoreboard h2{
+      margin:5px 0;
+      font-size:20px;
+    }
+
+    #tapContainer{
+      margin-top:100px;
+    }
+
+    button.tap{
+      width:120px;
+      height:120px;
+      font-size:50px;
+      border-radius:50%;
+      border:none;
+      background-color:gold;
+      color:black;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      transition: transform 0.1s;
+    }
+
+    button.tap:active{
+      transform: scale(1.2);
+    }
+
+    /* Bonus bo‘limi */
+    #bonusContainer{
+      position:fixed;
+      bottom:10px;
+      left:10px;
+    }
+
+    #bonusBtn{
+      padding:10px;
+      font-size:16px;
+      border-radius:5px;
+      border:none;
+      cursor:pointer;
+      background-color:orange;
+      color:black;
+    }
+
+    #bonusMenu{
+      margin-top:5px;
+      display:none;
+      flex-direction:column;
+      gap:5px;
+    }
+
+    #bonusMenu button{
+      padding:8px;
+      font-size:14px;
+      border-radius:5px;
+      border:none;
+      cursor:pointer;
+      background-color:orange;
+      color:black;
+    }
+
+    #bonusMenu.show{
+      display:flex;
+      animation: slideDown 0.3s ease forwards;
+    }
+
+    @keyframes slideDown{
+      0%{opacity:0; transform:translateY(-10px);}
+      100%{opacity:1; transform:translateY(0);}
+    }
+
+    /* Spin g‘ildirak */
+    #wheelContainer{
+      margin-top:30px;
+      position:relative;
+      width:300px;
+      height:300px;
+      display:none;
+    }
+
+    #wheel{
+      width:300px;
+      height:300px;
+      border-radius:50%;
+      border:5px solid #fff;
+      transform-style:preserve-3d;
+      transition:transform 4s cubic-bezier(0.25,1,0.5,1);
+    }
+
+    #indicator{
+      width:0; height:0;
+      border-left:15px solid transparent;
+      border-right:15px solid transparent;
+      border-top:30px solid red;
+      position:absolute;
+      top:-30px;
+      left:50%;
+      transform:translateX(-50%);
+    }
+
+    #spinBtn{
+      position:absolute;
+      width:80px;
+      height:80px;
+      border-radius:50%;
+      background-color:#2ecc71;
+      border:none;
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+      top:50%;
+      left:50%;
+      transform:translate(-50%, -50%);
+      z-index:10;
+    }
+
+    #result{
+      margin-top:20px;
+      font-size:18px;
+      color:white;
+    }
+
+    /* Reset tugmasi */
+    #resetBtn{
+      margin-top:10px;
+      padding:5px 10px;
+      font-size:14px;
+      border-radius:5px;
+      cursor:pointer;
+      border:none;
+      background-color:#e74c3c;
+      color:white;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="scoreboard">
+    <h1>Coin: <span id="coin">0</span></h1>
+    <h2>⚡ Energy: <span id="energy">20</span></h2>
+    <h2>🏆 High Score: <span id="highScore">0</span></h2>
+    <button id="resetBtn" onclick="resetGame()">🔄 Reset</button>
+  </div>
+
+  <div id="tapContainer">
+    <button class="tap" onclick="tap()">$</button>
+  </div>
+
+  <!-- Bonus bo‘limi -->
+  <div id="bonusContainer">
+    <button id="bonusBtn" onclick="toggleBonusMenu()">Bonus</button>
+    <div id="bonusMenu">
+      <button onclick="toggleSpin()">Aylantir</button>
+      <button onclick="useEnergy()">Energiya</button>
+      <button onclick="useX()">+X</button>
+    </div>
+  </div>
+
+  <!-- Spin g‘ildirak -->
+  <div id="wheelContainer">
+    <div id="indicator"></div>
+    <svg id="wheel" viewBox="0 0 300 300"></svg>
+    <button id="spinBtn" onclick="spin()">Aylantir</button>
+  </div>
+
+  <div id="result"></div>
+
+<script>
+  // Tap game variables
+  let coin=parseInt(localStorage.getItem('coin'))||0;
+  let highScore=parseInt(localStorage.getItem('highScore'))||0;
+  let energy=parseInt(localStorage.getItem('energy'))||20;
+  const maxEnergy=100;
+
+  let energyUsedToday=parseInt(localStorage.getItem('energyUsedToday'))||0;
+  let xUsedToday=parseInt(localStorage.getItem('xUsedToday'))||0;
+  let spinUsedToday=parseInt(localStorage.getItem('spinUsedToday'))||0;
+  const maxDailyUse=5;
+
+  document.getElementById("coin").innerText=coin;
+  document.getElementById("highScore").innerText=highScore;
+  document.getElementById("energy").innerText=energy;
+
+  // Tap function
+  function tap(){
+    if(energy>0){
+      coin++;
+      energy--;
+      document.getElementById("coin").innerText=coin;
+      document.getElementById("energy").innerText=energy;
+      localStorage.setItem('coin',coin);
+      localStorage.setItem('energy',energy);
+
+      if(xUsedToday>0){
+        const extra=Math.floor(Math.random()*5)+1;
+        coin+=extra;
+        document.getElementById("coin").innerText=coin;
+        localStorage.setItem('coin',coin);
+        document.getElementById("result").innerText=`+X ishladi! +${extra} Coin 5s`;
+        setTimeout(()=>{document.getElementById("result").innerText='';},5000);
+      }
+
+      if(coin>highScore){
+        highScore=coin;
+        localStorage.setItem('highScore',highScore);
+        document.getElementById("highScore").innerText=highScore;
+      }
+    }
+  }
+
+  setInterval(()=>{
+    if(energy<maxEnergy){
+      energy++;
+      document.getElementById("energy").innerText=energy;
+      localStorage.setItem('energy',energy);
+    }
+  },2000);
+
+  // Bonus menu
+  function toggleBonusMenu(){
+    document.getElementById('bonusMenu').classList.toggle('show');
+  }
+
+  // Energiya
+  function useEnergy(){
+    if(energyUsedToday<maxDailyUse){
+      energy=maxEnergy;
+      document.getElementById("energy").innerText=energy;
+      energyUsedToday++;
+      localStorage.setItem('energyUsedToday',energyUsedToday);
+      localStorage.setItem('energy',energy);
+      alert(`⚡ Energy to‘liq! (${energyUsedToday}/${maxDailyUse})`);
+    } else{
+      alert(`❌ Bugun Energy tugmasi ishlatildi`);
+    }
+  }
+
+  // +X
+  function useX(){
+    if(xUsedToday<maxDailyUse){
+      xUsedToday++;
+      localStorage.setItem('xUsedToday',xUsedToday);
+      alert(`+X aktiv! Keyingi tanga bosganda 1-5 coin qo‘shiladi (${xUsedToday}/${maxDailyUse})`);
+    } else{
+      alert(`❌ Bugun +X tugmasi ishlatildi`);
+    }
+  }
+
+  // Reset function
+  function resetGame(){
+    if(confirm("O‘yinni reset qilmoqchimisiz?")) {
+      coin=0;
+      energy=20;
+      highScore=0;
+      energyUsedToday=0;
+      xUsedToday=0;
+      spinUsedToday=0;
+
+      localStorage.setItem('coin',coin);
+      localStorage.setItem('energy',energy);
+      localStorage.setItem('highScore',highScore);
+      localStorage.setItem('energyUsedToday',energyUsedToday);
+      localStorage.setItem('xUsedToday',xUsedToday);
+      localStorage.setItem('spinUsedToday',spinUsedToday);
+
+      document.getElementById("coin").innerText=coin;
+      document.getElementById("energy").innerText=energy;
+      document.getElementById("highScore").innerText=highScore;
+      document.getElementById("result").innerText="O‘yin resetlandi! ✅";
+    }
+  }
+
+  // Spin g‘ildirak
+  const svgWheel=document.getElementById('wheel');
+  const wheelContainer=document.getElementById('wheelContainer');
+  const radius=150;
+
+  const segments=[
+    {text:'⚡ 25% Energy', type:'energy', amount:0.25*maxEnergy, chance:20},
+    {text:'⚡ 50% Energy', type:'energy', amount:0.5*maxEnergy, chance:20},
+    {text:'⚡ 100% Energy', type:'energy', amount:1*maxEnergy, chance:20},
+    {text:'⚡ 75% Energy', type:'energy', amount:0.75*maxEnergy, chance:20},
+    {text:'⚡ 0% Energy', type:'energy', amount:0, chance:20}
+  ];
+
+  let remainingSegments=[...segments];
+
+  function drawWheel(){
+    svgWheel.innerHTML='';
+    const anglePerSegment=360/segments.length;
+    const colors=['#f39c12','#e74c3c','#9b59b6','#3498db','#1abc9c']; // segment ranglari
+
+    segments.forEach((seg,i)=>{
+      const start=(i*anglePerSegment-90)*Math.PI/180;
+      const end=((i+1)*anglePerSegment-90)*Math.PI/180;
+      const x1=radius+radius*Math.cos(start);
+      const y1=radius+radius*Math.sin(start);
+      const x2=radius+radius*Math.cos(end);
+      const y2=radius+radius*Math.sin(end);
+
+      const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+      const d=`M ${radius},${radius} L ${x1},${y1} A ${radius},${radius} 0 0,1 ${x2},${y2} Z`;
+      path.setAttribute('d',d);
+      path.setAttribute('fill',colors[i % colors.length]);
+      path.setAttribute('stroke','white');
+      path.setAttribute('stroke-width','2');
+      svgWheel.appendChild(path);
+
+      // Text segment ichida markazga qarab burilgan
+      const textAngle=(i+0.5)*anglePerSegment;
+      const rad=(textAngle-90)*Math.PI/180;
+      const tx=radius+radius*0.5*Math.cos(rad);
+      const ty=radius+radius*0.5*Math.sin(rad);
+
+      const text=document.createElementNS("http://www.w3.org/2000/svg","text");
+      text.setAttribute('x',tx);
+      text.setAttribute('y',ty);
+      text.setAttribute('text-anchor','middle');
+      text.setAttribute('dominant-baseline','middle');
+      text.setAttribute('font-size','14');
+      text.setAttribute('font-weight','bold');
+      text.setAttribute('fill','black');
+      text.setAttribute('transform',`rotate(${textAngle}, ${tx}, ${ty})`);
+      text.textContent=seg.text;
+      svgWheel.appendChild(text);
+    });
+  }
+
+  drawWheel();
+
+  function toggleSpin(){
+    if(spinUsedToday>=maxDailyUse){
+      alert(`❌ Bugun spin limit tugadi`);
+      return;
+    }
+    wheelContainer.style.display = wheelContainer.style.display==='none'?'block':'none';
+  }
+
+  function spin(){
+    if(spinUsedToday>=maxDailyUse){
+      alert(`❌ Bugun spin limit tugadi`);
+      return;
+    }
+    spinUsedToday++;
+    localStorage.setItem('spinUsedToday',spinUsedToday);
+
+    const totalChance = remainingSegments.reduce((a,b)=>a+b.chance,0);
+    let rand=Math.random()*totalChance;
+    let selectedIndex=0;
+    for(let i=0;i<remainingSegments.length;i++){
+      if(rand<remainingSegments[i].chance){
+        selectedIndex=i;
+        break;
+      }
+      rand -= remainingSegments[i].chance;
+    }
+
+    const selected=remainingSegments[selectedIndex];
+    remainingSegments.splice(selectedIndex,1);
+    if(remainingSegments.length===0) remainingSegments=[...segments];
+
+    const segmentIndex=segments.indexOf(selected);
+    const anglePerSegment=360/segments.length;
+    const finalAngle=5*360 + (segments.length-segmentIndex)*anglePerSegment - anglePerSegment/2 + Math.random()*anglePerSegment/2;
+
+    svgWheel.style.transition='transform 4s cubic-bezier(0.25,1,0.5,1)';
+    svgWheel.style.transform=`rotate(${finalAngle}deg)`;
+
+    setTimeout(()=>{
+      if(selected.type==='energy'){
+        energy+=selected.amount;
+        if(energy>maxEnergy) energy=maxEnergy;
+        document.getElementById("energy").innerText=energy;
+        localStorage.setItem('energy',energy);
+      }
+      document.getElementById("result").innerText=`🎉 Spin sovg‘asi: ${selected.text}! (${spinUsedToday}/${maxDailyUse})`;
+    },4000);
+  }
+
+</script>
+</body>
+</html>
